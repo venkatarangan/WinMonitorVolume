@@ -271,7 +271,7 @@ internal sealed class MainForm : Form
         foreach (var m in _monitors)
         {
             _monitorBox.Items.Add(m);
-            if (pick < 0 && m.TryGet(Ddc.VcpSpeakerVolume, out _, out uint max) && max > 0) pick = m.Index;
+            if (pick < 0 && m.TryGetVolume(out _, out _, out _)) pick = m.Index;
         }
         UseWaitCursor = false;
 
@@ -283,7 +283,7 @@ internal sealed class MainForm : Form
     {
         var m = Selected;
         if (m == null) return;
-        if (m.TryGet(Ddc.VcpSpeakerVolume, out uint cur, out uint max) && max > 0)
+        if (m.TryGetVolume(out uint cur, out uint max, out bool muted))
         {
             _max = max;
             _updating = true;
@@ -293,7 +293,7 @@ internal sealed class MainForm : Form
             _valueLabel.Text = cur.ToString();
             _updating = false;
             SetEnabled(true);
-            SetStatus($"Current volume {cur} of {max}.", false);
+            SetStatus($"Current volume {cur} of {max}{(muted ? " (muted)" : "")}.", false);
         }
         else
         {

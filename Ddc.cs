@@ -72,6 +72,15 @@ internal static class Ddc
             return false;
         }
 
+        /// <summary>Reads the speaker volume and its real maximum, whichever way the monitor encodes them.</summary>
+        public bool TryGetVolume(out uint current, out uint max, out bool muted)
+        {
+            muted = false;
+            if (!TryGet(VcpSpeakerVolume, out current, out max)) return false;
+            (current, max, muted) = DecodeVolume(current, max);
+            return max > 0;
+        }
+
         /// <summary>Sets speaker volume and unmutes the speakers when the volume is above zero.</summary>
         public bool SetVolume(uint value)
         {
@@ -82,6 +91,16 @@ internal static class Ddc
 
         public void Dispose() => DestroyPhysicalMonitor(Handle);
     }
+
+    /// <summary>
+    /// Some Dell monitors fill the high byte of the volume maximum with 0xFF: a U5226KW reports 0xFF64 (65380)
+    /// although its range is 0-100. On those, the low byte is the real maximum, and bit 7 of the current value
+    /// is a mute flag (0x2F = 47, 0xAF = 47 and muted). Every other monitor's values are used as they are.
+    /// </summary>
+    internal static (uint Current, uint Max, bool Muted) DecodeVolume(uint current, uint max) =>
+        (max & 0xFF00) == 0xFF00
+            ? (current & 0x7F, max & 0xFF, (current & 0x80) != 0)
+            : (current, max, false);
 
     public static List<Monitor> GetMonitors()
     {
@@ -108,7 +127,7 @@ internal static class Ddc
         {
             using (m)
             {
-                if (m.TryGet(VcpSpeakerVolume, out _, out uint max) && max > 0 &&
+                if (m.TryGetVolume(out _, out uint max, out _) &&
                     m.SetVolume((uint)Math.Round(max * Math.Clamp(percent, 0, 100) / 100.0)))
                     ok++;
             }
